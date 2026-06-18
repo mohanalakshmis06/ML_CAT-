@@ -2,23 +2,16 @@ import serial
 import pandas as pd
 import joblib
 import os
+
 from datetime import datetime
 
-# -------------------------
-# Load Model
-# -------------------------
+gmm = joblib.load(
+    "gmm_model.pkl"
+)
 
-gmm = joblib.load("gmm_model.pkl")
-
-# -------------------------
-# Lookup Table
-# -------------------------
-
-lookup = pd.read_csv("lookup.csv")
-
-# -------------------------
-# Arduino COM Port
-# -------------------------
+lookup = pd.read_csv(
+    "lookup.csv"
+)
 
 ser = serial.Serial(
     'COM5',
@@ -26,15 +19,15 @@ ser = serial.Serial(
     timeout=1
 )
 
-print("Waiting for Arduino Data...")
+print(
+    "SMARTCARRY ONLINE..."
+)
 
-# -------------------------
-# History File
-# -------------------------
+if not os.path.exists(
+    "history.csv"
+):
 
-if not os.path.exists("history.csv"):
-
-    history = pd.DataFrame(
+    pd.DataFrame(
         columns=[
             "Timestamp",
             "Angle",
@@ -45,16 +38,14 @@ if not os.path.exists("history.csv"):
             "DecisionID",
             "Action"
         ]
-    )
-
-    history.to_csv(
+    ).to_csv(
         "history.csv",
         index=False
     )
 
-# -------------------------
-# Real Time Loop
-# -------------------------
+prev_carryback = None
+
+cycle_count = 0
 
 while True:
 
@@ -65,86 +56,196 @@ while True:
         if not line:
             continue
 
-        print("\nReceived:", line)
-
-        angle, weight, holdtime = map(
+        angle,weight,holdtime = map(
             float,
             line.split(',')
         )
 
-        carryback = weight / (
-            (angle + 1)
-            *
-            (holdtime + 1)
-        )
+        cycle_count += 1
+
+        carryback = weight
+
+        if prev_carryback is not None:
+
+            delta_slope = (
+                carryback -
+                prev_carryback
+            )
+
+        else:
+
+            delta_slope = -10
 
         sample = [[
+
             angle,
             weight,
             holdtime,
             carryback
+
         ]]
 
         cluster = int(
-            gmm.predict(sample)[0]
+            gmm.predict(
+                sample
+            )[0]
         )
 
-        result = lookup[
-            lookup["Cluster"] == cluster
-        ]
+        if (
+            abs(delta_slope) < 1.5
+            and cycle_count > 2
+        ):
 
-        decision = result.iloc[0]["DecisionID"]
+            decision = "99"
 
-        action = result.iloc[0]["Action"]
+            action = (
+                "Optimization Saturated."
+                " Proceed To Wash Bay"
+            )
 
-        target_angle = result.iloc[0]["Angle"]
+            target_angle = angle
 
-        target_hold = result.iloc[0]["HoldTime"]
+            target_hold = holdtime
 
-        print("\n==========")
-        print("Current Angle :", angle)
-        print("Current Weight:", weight)
-        print("Current Hold  :", holdtime)
+            cycle_count = 0
 
-        print("Carryback :", round(carryback, 3))
+            prev_carryback = None
 
-        print("Cluster :", cluster)
+        else:
 
-        print("Decision :", decision)
+            result = lookup[
+                lookup["Cluster"]
+                ==
+                cluster
+            ]
 
-        print("Action :", action)
+            decision = str(
+                result.iloc[0]["DecisionID"]
+            )
 
-        print("Recommended Angle :", target_angle)
+            action = str(
+                result.iloc[0]["Action"]
+            )
 
-        print("Recommended Hold :", target_hold)
+            target_angle = float(
+                result.iloc[0]["Angle"]
+            )
 
-        print("==========")
+            target_hold = float(
+                result.iloc[0]["HoldTime"]
+            )
 
-        row = pd.DataFrame([{
-            "Timestamp": datetime.now(),
+            prev_carryback = carryback
 
-            "Angle": angle,
+        print()
 
-            "Weight": weight,
+        print(
+            "="*50
+        )
 
-            "HoldTime": holdtime,
+        print(
+            "Cycle:",
+            cycle_count
+        )
 
-            "Carryback": carryback,
+        print(
+            "Angle:",
+            angle
+        )
 
-            "Cluster": cluster,
+        print(
+            "Weight:",
+            weight
+        )
 
-            "DecisionID": decision,
+        print(
+            "Hold:",
+            holdtime
+        )
 
-            "Action": action
-        }])
+        print(
+            "Carryback:",
+            carryback
+        )
 
-        row.to_csv(
+        print(
+            "Delta:",
+            round(
+                delta_slope,
+                2
+            )
+        )
+
+        print(
+            "Cluster:",
+            cluster
+        )
+
+        print(
+            "Decision:",
+            decision
+        )
+
+        print(
+            "Action:",
+            action
+        )
+
+        print(
+            "Recommended Angle:",
+            target_angle
+        )
+
+        print(
+            "Recommended Hold:",
+            target_hold
+        )
+
+        print(
+            "="*50
+        )
+
+        pd.DataFrame([{
+
+            "Timestamp":
+            datetime.now(),
+
+            "Angle":
+            angle,
+
+            "Weight":
+            weight,
+
+            "HoldTime":
+            holdtime,
+
+            "Carryback":
+            carryback,
+
+            "Cluster":
+            cluster,
+
+            "DecisionID":
+            decision,
+
+            "Action":
+            action
+
+        }]).to_csv(
+
             "history.csv",
+
             mode="a",
+
             header=False,
+
             index=False
+
         )
 
     except Exception as e:
 
-        print(e)
+        print(
+            "ERROR:",
+            e
+        )

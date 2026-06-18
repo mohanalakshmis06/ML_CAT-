@@ -3,43 +3,59 @@ import numpy as np
 from sklearn.mixture import GaussianMixture
 import joblib
 
-# -------------------------
-# Generate Synthetic Data
-# -------------------------
+np.random.seed(42)
 
-n = 5000
+n_samples = 1200
 
-angle = np.random.uniform(45, 55, n)
-
-holdtime = np.random.uniform(3, 12, n)
-
-weight = np.random.uniform(0, 300, n)
-
-carryback = weight / ((angle + 1) * (holdtime + 1))
-
-df = pd.DataFrame({
-    "Angle": angle,
-    "Weight": weight,
-    "HoldTime": holdtime,
-    "Carryback": carryback
+# Cluster 0
+c0 = pd.DataFrame({
+    "Angle": np.random.normal(47,1.5,n_samples),
+    "Weight": np.random.normal(10,3,n_samples),
+    "HoldTime": np.random.normal(4,1,n_samples),
+    "Carryback": np.random.normal(10,3,n_samples)
 })
 
-# Save dataset
-df.to_csv("synthetic_dump_data.csv", index=False)
+# Cluster 1
+c1 = pd.DataFrame({
+    "Angle": np.random.normal(51,1.5,n_samples),
+    "Weight": np.random.normal(45,8,n_samples),
+    "HoldTime": np.random.normal(7,1.5,n_samples),
+    "Carryback": np.random.normal(45,8,n_samples)
+})
 
-print("Synthetic dataset created.")
+# Cluster 2
+c2 = pd.DataFrame({
+    "Angle": np.random.normal(54,1,n_samples),
+    "Weight": np.random.normal(95,15,n_samples),
+    "HoldTime": np.random.normal(10,2,n_samples),
+    "Carryback": np.random.normal(95,15,n_samples)
+})
 
-# -------------------------
-# Train GMM
-# -------------------------
+# Cluster 3
+c3 = pd.DataFrame({
+    "Angle": np.random.normal(55,0.5,n_samples),
+    "Weight": np.random.normal(150,20,n_samples),
+    "HoldTime": np.random.normal(12,1,n_samples),
+    "Carryback": np.random.normal(150,20,n_samples)
+})
+
+df = pd.concat(
+    [c0,c1,c2,c3],
+    ignore_index=True
+)
+
+df.to_csv(
+    "synthetic_dump_data.csv",
+    index=False
+)
 
 X = df[
-    [
-        "Angle",
-        "Weight",
-        "HoldTime",
-        "Carryback"
-    ]
+[
+'Angle',
+'Weight',
+'HoldTime',
+'Carryback'
+]
 ]
 
 gmm = GaussianMixture(
@@ -49,6 +65,9 @@ gmm = GaussianMixture(
 
 gmm.fit(X)
 
-joblib.dump(gmm, "gmm_model.pkl")
+joblib.dump(
+    gmm,
+    "gmm_model.pkl"
+)
 
-print("GMM Model Saved.")
+print("Model Trained Successfully")

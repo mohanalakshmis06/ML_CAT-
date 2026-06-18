@@ -1,1 +1,5 @@
-id,label,description
+Cluster,DecisionID,Action,Angle,HoldTime
+0,01,Continue baseline operation,48,4
+1,04,Activate low pulse assist,52,8
+2,05,Activate high pulse assist,55,11
+3,99,Optimization Saturated. Go to Wash Bay,45,0
